@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  phone     String?
+  status    String   @default("disconnected") // disconnected, connecting, connected, disconnected
+  token     String?  @unique
+  config    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages  Message[]
+  contacts  Contact[]
+
+  @@map("sessions")
+}
+
+model Contact {
+  id        String   @id @default(uuid())
+  sessionId String
+  remote    String
+  name      String?
+  photo     String?
+  isGroup   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  messages  Message[]
+
+  @@unique([sessionId, remote])
+  @@map("contacts")
+}
+
+model Message {
+  id          String   @id @default(uuid())
+  sessionId   String
+  contactId   String
+  remote      String
+  fromMe      Boolean
+  content     String
+  type        String   @default("chat") // chat, image, video, document, audio, sticker
+  timestamp   DateTime @default(now())
+  metadata    Json?
+
+  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, timestamp])
+  @@map("messages")
+}
+
+model Webhook {
+  id        String   @id @default(uuid())
+  url       String
+  events    String[] // message, connection, qrcode
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@map("webhooks")
+}
